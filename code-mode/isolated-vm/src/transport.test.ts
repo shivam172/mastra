@@ -83,6 +83,26 @@ describe('IsolatedVmCodeModeTransport', () => {
     expect(result.logs).toEqual(['hello {"a":1}', 'careful']);
   });
 
+  it('includes a line logged after an await in the returned logs', async () => {
+    // Regression: log forwarding used to be fire-and-forget (applyIgnored),
+    // so a line logged after an await could arrive host-side after run()
+    // resolved and be missing from the returned logs. Loop because the
+    // failure was a race (roughly 1 in 5 runs when pinned to one CPU).
+    const transport = new IsolatedVmCodeModeTransport();
+    for (let i = 0; i < 50; i++) {
+      const result = await run(
+        `
+        const a = await external_echo({ n: 1 });
+        console.log('got', a.n);
+        return a.n;
+      `,
+        { transport, toolIds: ['echo'], dispatch: async (_tool, args) => args },
+      );
+      expect(result.success).toBe(true);
+      expect(result.logs).toEqual(['got 1']);
+    }
+  });
+
   it('bounds captured logs to the configured caps', async () => {
     const result = await run(`for (let i = 0; i < 20; i++) console.log('line ' + i); return 'done';`, {
       maxLogLines: 3,

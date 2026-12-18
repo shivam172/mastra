@@ -247,7 +247,11 @@ export class IsolatedVmCodeModeTransport implements CodeModeTransport {
         };
         const __log = (level, args) => {
           const message = args.map((a) => (typeof a === 'string' ? a : __safeStringify(a))).join(' ');
-          $1.applyIgnored(undefined, [message]);
+          // applySync (not applyIgnored): the line must be stored host-side
+          // before console.* returns in the isolate, otherwise a line logged
+          // after an await can arrive after run() has already resolved and
+          // be missing from the returned logs.
+          $1.applySync(undefined, [message]);
         };
         globalThis.console = Object.freeze({
           log: (...args) => __log('log', args),
